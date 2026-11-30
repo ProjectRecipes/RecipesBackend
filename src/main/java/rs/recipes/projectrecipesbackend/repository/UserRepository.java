@@ -6,4 +6,9 @@ import rs.recipes.projectrecipesbackend.domain.User;
 
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
+    User findByUsername(String username);
+
+    User findByEmail(String email);
+
+    User findByUsernameOrEmail(String username, String email);
 }
