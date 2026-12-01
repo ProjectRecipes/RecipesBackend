@@ -1,5 +1,7 @@
 package rs.recipes.projectrecipesbackend.dto;
+import lombok.Getter;
 
+@Getter
 public class UserTokenState {
 
     private String accessToken;

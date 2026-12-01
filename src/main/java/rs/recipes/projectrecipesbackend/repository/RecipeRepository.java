@@ -6,4 +6,6 @@ import rs.recipes.projectrecipesbackend.domain.Recipe;
 
 @Repository
 public interface RecipeRepository extends JpaRepository<Recipe, Long> {
+    long countByAuthorId(Long authorId);
+
 }
