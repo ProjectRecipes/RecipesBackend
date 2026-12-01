@@ -13,6 +13,7 @@ import rs.recipes.projectrecipesbackend.domain.User;
 import rs.recipes.projectrecipesbackend.dto.UpdateProfileRequest;
 import rs.recipes.projectrecipesbackend.dto.UserProfileDto;
 import rs.recipes.projectrecipesbackend.repository.RecipeRepository;
+import rs.recipes.projectrecipesbackend.repository.RegionRepository;
 import rs.recipes.projectrecipesbackend.repository.UserRepository;
 
 import java.io.IOException;
@@ -29,6 +30,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final RecipeRepository recipeRepository;
+    private final RegionRepository regionRepository;
 
     @Value("${app.upload-dir}")
     private String uploadDir;
@@ -45,7 +47,11 @@ public class UserService {
     @Transactional
     public UserProfileDto updateMyProfile(Long userId, UpdateProfileRequest request) {
         User user = getById(userId);
-        user.setRegion(blankToNull(request.region()));
+        String region = blankToNull(request.region());
+        if (region != null && !regionRepository.existsByName(region)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown region");
+        }
+        user.setRegion(region);
         user.setBio(blankToNull(request.bio()));
         return toDto(user);
     }
