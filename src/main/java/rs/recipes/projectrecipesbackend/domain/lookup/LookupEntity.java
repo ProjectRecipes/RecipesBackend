@@ -1,8 +1,10 @@
 package rs.recipes.projectrecipesbackend.domain.lookup;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 
 @MappedSuperclass
+@Getter
 public abstract class LookupEntity {
 
     @Id

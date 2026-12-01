@@ -45,3 +45,94 @@ INSERT INTO ingredient_allergens (ingredient_id, allergen_id) VALUES
 INSERT INTO users (username, email, password, role, enabled, created_at) VALUES
                                                                              ('admin', 'admin@recipes.com', '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'ADMIN', true, now()),
                                                                              ('user',  'user@recipes.com',  '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'USER',  true, now());
+
+-- ============================================================
+-- US-7 (home page) test data: users, recipes, ratings, user ingredients
+-- Password for all users below: 123
+-- ============================================================
+
+INSERT INTO users (username, email, password, role, enabled, created_at) VALUES
+                                                                             ('marko',  'marko@recipes.com',  '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'USER', true, now()),
+                                                                             ('jelena', 'jelena@recipes.com', '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'USER', true, now()),
+                                                                             ('ana',    'ana@recipes.com',    '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'USER', true, now()),
+                                                                             ('petar',  'petar@recipes.com',  '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'USER', true, now());
+
+INSERT INTO ingredients (name, category_id, unit, type) VALUES
+                                                            ('bread',       (SELECT id FROM ingredient_categories WHERE name = 'grains'),     'PIECE', 'GENERIC'),
+                                                            ('ham',         (SELECT id FROM ingredient_categories WHERE name = 'meat'),       'GRAM',  'GENERIC'),
+                                                            ('cheese',      (SELECT id FROM ingredient_categories WHERE name = 'dairy'),      'GRAM',  'GENERIC'),
+                                                            ('butter',      (SELECT id FROM ingredient_categories WHERE name = 'dairy'),      'GRAM',  'GENERIC'),
+                                                            ('carrot',      (SELECT id FROM ingredient_categories WHERE name = 'vegetables'), 'PIECE', 'GENERIC'),
+                                                            ('onion',       (SELECT id FROM ingredient_categories WHERE name = 'vegetables'), 'PIECE', 'GENERIC'),
+                                                            ('spaghetti',   (SELECT id FROM ingredient_categories WHERE name = 'grains'),     'GRAM',  'GENERIC'),
+                                                            ('minced meat', (SELECT id FROM ingredient_categories WHERE name = 'meat'),       'GRAM',  'GENERIC'),
+                                                            ('cocoa',       (SELECT id FROM ingredient_categories WHERE name = 'spices'),     'GRAM',  'GENERIC'),
+                                                            ('sugar',       (SELECT id FROM ingredient_categories WHERE name = 'spices'),     'GRAM',  'GENERIC');
+
+INSERT INTO ingredient_allergens (ingredient_id, allergen_id)
+SELECT i.id, a.id
+FROM (VALUES ('bread', 'gluten'), ('cheese', 'milk'), ('butter', 'milk'), ('spaghetti', 'gluten'))
+         AS v(ingredient, allergen)
+         JOIN ingredients i ON i.name = v.ingredient
+         JOIN allergens a ON a.name = v.allergen;
+
+-- days_ago: how many days before today the recipe was created
+INSERT INTO recipes (title, author_id, meal_type_id, dish_type_id, servings, prep_time_minutes, created_at, updated_at)
+SELECT v.title, u.id, m.id, d.id, v.servings, v.minutes, now() - make_interval(days => v.days_ago), now() - make_interval(days => v.days_ago)
+FROM (VALUES
+          ('Pancakes',                'marko',  'breakfast',   'pancakes', 4, 20, 65),
+          ('Chicken soup',            'jelena', 'lunch',       'soup',     4, 60, 30),
+          ('Ham and cheese sandwich', 'ana',    'breakfast',   'sandwich', 1,  5,  7),
+          ('Spaghetti Bolognese',     'marko',  'main course', 'pasta',    4, 45, 50),
+          ('Chocolate cake',          'jelena', 'dessert',     'cake',     8, 90,  0))
+         AS v(title, author, meal_type, dish_type, servings, minutes, days_ago)
+         JOIN users u ON u.username = v.author
+         JOIN meal_types m ON m.name = v.meal_type
+         JOIN dish_types d ON d.name = v.dish_type;
+
+INSERT INTO recipe_diet_types (recipe_id, diet_type_id)
+SELECT r.id, d.id
+FROM (VALUES
+          ('Pancakes', 'vegetarian'),
+          ('Chicken soup', 'non-lenten'),
+          ('Ham and cheese sandwich', 'non-lenten'),
+          ('Spaghetti Bolognese', 'non-lenten'),
+          ('Chocolate cake', 'vegetarian'))
+         AS v(recipe, diet)
+         JOIN recipes r ON r.title = v.recipe
+         JOIN diet_types d ON d.name = v.diet;
+
+INSERT INTO recipe_ingredients (recipe_id, ingredient_id)
+SELECT r.id, i.id
+FROM (VALUES
+          ('Pancakes', 'flour'), ('Pancakes', 'milk'), ('Pancakes', 'egg'), ('Pancakes', 'salt'),
+          ('Chicken soup', 'chicken'), ('Chicken soup', 'carrot'), ('Chicken soup', 'onion'), ('Chicken soup', 'salt'),
+          ('Ham and cheese sandwich', 'bread'), ('Ham and cheese sandwich', 'ham'),
+          ('Ham and cheese sandwich', 'cheese'), ('Ham and cheese sandwich', 'butter'),
+          ('Spaghetti Bolognese', 'spaghetti'), ('Spaghetti Bolognese', 'minced meat'),
+          ('Spaghetti Bolognese', 'tomato'), ('Spaghetti Bolognese', 'onion'),
+          ('Chocolate cake', 'flour'), ('Chocolate cake', 'egg'), ('Chocolate cake', 'milk'),
+          ('Chocolate cake', 'cocoa'), ('Chocolate cake', 'sugar'))
+         AS v(recipe, ingredient)
+         JOIN recipes r ON r.title = v.recipe
+         JOIN ingredients i ON i.name = v.ingredient;
+
+-- days_ago: how many days before today the rating was given (popular = last 30 days)
+INSERT INTO ratings (user_id, recipe_id, value, created_at, updated_at)
+SELECT u.id, r.id, v.value, now() - make_interval(days => v.days_ago), now() - make_interval(days => v.days_ago)
+FROM (VALUES
+          ('jelena', 'Pancakes', 5, 2), ('ana', 'Pancakes', 5, 10), ('petar', 'Pancakes', 4, 20), ('user', 'Pancakes', 3, 60),
+          ('marko', 'Chicken soup', 4, 5), ('ana', 'Chicken soup', 5, 15), ('petar', 'Chicken soup', 4, 25),
+          ('marko', 'Ham and cheese sandwich', 4, 1), ('jelena', 'Ham and cheese sandwich', 4, 3),
+          ('jelena', 'Spaghetti Bolognese', 5, 40), ('ana', 'Spaghetti Bolognese', 5, 45),
+          ('petar', 'Spaghetti Bolognese', 5, 50), ('user', 'Spaghetti Bolognese', 3, 10))
+         AS v(username, recipe, value, days_ago)
+         JOIN users u ON u.username = v.username
+         JOIN recipes r ON r.title = v.recipe;
+
+-- marko's ingredients (for "What I can cook")
+INSERT INTO pantry_items (user_id, ingredient_id, expiry_notified)
+SELECT u.id, i.id, false
+FROM users u
+         JOIN ingredients i ON i.name IN ('egg', 'milk', 'flour', 'salt', 'bread', 'ham', 'cheese', 'butter')
+WHERE u.username = 'marko';
