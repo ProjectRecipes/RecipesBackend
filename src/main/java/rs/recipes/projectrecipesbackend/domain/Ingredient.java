@@ -1,6 +1,7 @@
 package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 import rs.recipes.projectrecipesbackend.domain.enums.IngredientType;
 import rs.recipes.projectrecipesbackend.domain.enums.Measurement;
 import rs.recipes.projectrecipesbackend.domain.lookup.Allergen;
@@ -11,6 +12,7 @@ import java.util.Set;
 
 @Entity
 @Table(name = "ingredients")
+@Getter
 public class Ingredient {
 
     @Id
