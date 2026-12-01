@@ -1,6 +1,7 @@
 package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -9,6 +10,7 @@ import java.time.LocalDateTime;
 @Entity
 @Table(name = "ratings",
         uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "recipe_id"}))
+@Getter
 public class Rating {
 
     @Id
