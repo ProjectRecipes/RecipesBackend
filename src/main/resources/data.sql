@@ -40,3 +40,8 @@ INSERT INTO ingredient_allergens (ingredient_id, allergen_id) VALUES
                                                                   ((SELECT id FROM ingredients WHERE name = 'egg'), (SELECT id FROM allergens WHERE name = 'eggs')),
                                                                   ((SELECT id FROM ingredients WHERE name = 'peanuts'), (SELECT id FROM allergens WHERE name = 'peanuts')),
                                                                   ((SELECT id FROM ingredients WHERE name = 'yogurt'), (SELECT id FROM allergens WHERE name = 'milk'));
+
+-- Test users (password for both: 123)
+INSERT INTO users (username, email, password, role, enabled, created_at) VALUES
+                                                                             ('admin', 'admin@recipes.com', '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'ADMIN', true, now()),
+                                                                             ('user',  'user@recipes.com',  '$2a$04$Vbug2lwwJGrvUXTj6z7ff.97IzVBkrJ1XfApfGNl.Z695zqcnPYra', 'USER',  true, now());
