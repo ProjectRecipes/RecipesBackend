@@ -28,6 +28,8 @@ public class UserService {
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("png", "jpg", "jpeg", "webp", "gif");
     private static final String PROFILE_IMAGES_DIR = "profile-images";
 
+    private static final long MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+
     private final UserRepository userRepository;
     private final RecipeRepository recipeRepository;
     private final RegionRepository regionRepository;
@@ -63,6 +65,10 @@ public class UserService {
         if (file.isEmpty() || contentType == null || !contentType.startsWith("image/")
                 || extension == null || !ALLOWED_EXTENSIONS.contains(extension.toLowerCase())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File must be a PNG, JPG, WebP or GIF image");
+        }
+
+        if (file.getSize() > MAX_IMAGE_SIZE) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image must be 5 MB or smaller");
         }
 
         User user = getById(userId);
