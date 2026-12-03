@@ -1,12 +1,14 @@
 package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "images")
+@Getter
 public class Image {
 
     @Id

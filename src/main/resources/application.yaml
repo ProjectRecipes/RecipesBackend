@@ -35,7 +35,7 @@ spring:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:promeni-ovo-u-dugacak-tajni-kljuc-od-bar-32-karaktera}
+    secret: ${JWT_SECRET:recipes-backend-dev-secret-key-change-me-in-production-0123456789}
     expiration-ms: 86400000
   upload-dir: uploads
   frontend-url: http://localhost:4200

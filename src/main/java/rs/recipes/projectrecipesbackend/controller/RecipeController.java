@@ -1,0 +1,39 @@
+package rs.recipes.projectrecipesbackend.controller;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import rs.recipes.projectrecipesbackend.domain.User;
+import rs.recipes.projectrecipesbackend.dto.RecipeSummaryDto;
+import rs.recipes.projectrecipesbackend.service.HomeService;
+
+import java.util.List;
+
+/** Home page endpoints (functionality 7). */
+@RestController
+@RequestMapping("/api/recipes")
+@RequiredArgsConstructor
+public class RecipeController {
+
+    private final HomeService homeService;
+
+    /** Available to everyone, including guests. */
+    @GetMapping("/popular")
+    public List<RecipeSummaryDto> getPopularRecipes() {
+        return homeService.getPopularRecipes();
+    }
+
+    /** Available to everyone, including guests. */
+    @GetMapping("/newest")
+    public List<RecipeSummaryDto> getNewestRecipes() {
+        return homeService.getNewestRecipes();
+    }
+
+    /** Only for logged-in users: uses the ingredients of the current user. */
+    @GetMapping("/cookable")
+    public List<RecipeSummaryDto> getCookableRecipes(@AuthenticationPrincipal User currentUser) {
+        return homeService.getCookableRecipes(currentUser.getId());
+    }
+}
