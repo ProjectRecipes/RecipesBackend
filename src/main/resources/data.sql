@@ -152,3 +152,21 @@ SELECT u.id, i.id, false
 FROM users u
          JOIN ingredients i ON i.name IN ('egg', 'milk', 'flour', 'salt', 'bread', 'ham', 'cheese', 'butter')
 WHERE u.username = 'marko';
+
+-- US-6.B: recipe steps (preparation type is filtered through the steps)
+INSERT INTO recipe_steps (recipe_id, step_order, title, description, preparation_type, duration_minutes)
+SELECT r.id, v.step_order, v.title, v.description, v.preparation_type, v.minutes
+FROM (VALUES
+          ('Pancakes', 1, 'Make the batter', 'Mix flour, milk, eggs and salt until smooth.', 'NO_COOKING', 5),
+          ('Pancakes', 2, 'Fry the pancakes', 'Fry thin pancakes on a hot pan, about a minute per side.', 'FRYING', 15),
+          ('Chicken soup', 1, 'Prepare the vegetables', 'Peel and chop the carrot and onion.', 'NO_COOKING', 10),
+          ('Chicken soup', 2, 'Cook the soup', 'Cook the chicken and vegetables in salted water.', 'BOILING', 50),
+          ('Ham and cheese sandwich', 1, 'Make the sandwich', 'Butter the bread and add ham and cheese.', 'NO_COOKING', NULL),
+          ('Spaghetti Bolognese', 1, 'Fry the meat', 'Fry the minced meat with chopped onion.', 'FRYING', 10),
+          ('Spaghetti Bolognese', 2, 'Make the sauce', 'Add tomato and let it simmer.', 'STEWING', 25),
+          ('Spaghetti Bolognese', 3, 'Cook the spaghetti', 'Cook the spaghetti in salted water.', 'BOILING', 10),
+          ('Chocolate cake', 1, 'Make the batter', 'Mix flour, eggs, milk, cocoa and sugar.', 'NO_COOKING', 15),
+          ('Chocolate cake', 2, 'Bake the cake', 'Bake at 180 degrees.', 'BAKING', 45),
+          ('Chocolate cake', 3, 'Cool the cake', 'Let the cake cool before serving.', 'OTHER', NULL))
+         AS v(recipe, step_order, title, description, preparation_type, minutes)
+         JOIN recipes r ON r.title = v.recipe;
