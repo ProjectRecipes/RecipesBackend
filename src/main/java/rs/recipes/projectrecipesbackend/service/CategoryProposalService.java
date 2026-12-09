@@ -8,14 +8,17 @@ import org.springframework.web.server.ResponseStatusException;
 import rs.recipes.projectrecipesbackend.domain.CategoryProposal;
 import rs.recipes.projectrecipesbackend.domain.User;
 import rs.recipes.projectrecipesbackend.domain.enums.ProposalStatus;
+import rs.recipes.projectrecipesbackend.domain.lookup.IngredientCategory;
+import rs.recipes.projectrecipesbackend.dto.CategoryProposalDecisionRequest;
 import rs.recipes.projectrecipesbackend.dto.CategoryProposalDto;
 import rs.recipes.projectrecipesbackend.dto.CategoryProposalRequest;
 import rs.recipes.projectrecipesbackend.repository.CategoryProposalRepository;
 import rs.recipes.projectrecipesbackend.repository.IngredientCategoryRepository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
-/** Users propose new ingredient categories, the administrator sees all proposals (US-3.3). */
+/** Users propose new ingredient categories, the administrator reviews them (US-3.3). */
 @Service
 @RequiredArgsConstructor
 public class CategoryProposalService {
@@ -58,6 +61,60 @@ public class CategoryProposalService {
                 ? proposalRepository.findAllByOrderByCreatedAtDesc()
                 : proposalRepository.findByStatusOrderByCreatedAtDesc(status);
         return proposals.stream().map(this::toDto).toList();
+    }
+
+    /** Accepts the proposal and creates the proposed ingredient category. */
+    @Transactional
+    public CategoryProposalDto accept(Long id, CategoryProposalDecisionRequest decision) {
+        CategoryProposal proposal = findPendingOrThrow(id);
+        String categoryName = proposal.getProposedCategoryName();
+
+        if (categoryRepository.existsByNameIgnoreCase(categoryName)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Category \"" + categoryName + "\" already exists. Suggest it as an alternative instead.");
+        }
+
+        IngredientCategory category = new IngredientCategory();
+        category.setName(categoryName);
+        proposal.setSuggestedCategory(categoryRepository.save(category));
+        return resolve(proposal, ProposalStatus.ACCEPTED, decision);
+    }
+
+    /** Rejects the proposal, optionally with an explanation for the user. */
+    @Transactional
+    public CategoryProposalDto reject(Long id, CategoryProposalDecisionRequest decision) {
+        return resolve(findPendingOrThrow(id), ProposalStatus.REJECTED, decision);
+    }
+
+    /** Suggests an existing ingredient category instead of creating a new one. */
+    @Transactional
+    public CategoryProposalDto suggestAlternative(Long id, CategoryProposalDecisionRequest decision) {
+        CategoryProposal proposal = findPendingOrThrow(id);
+        if (decision == null || decision.categoryId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose an existing category to suggest.");
+        }
+        IngredientCategory category = categoryRepository.findById(decision.categoryId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found."));
+
+        proposal.setSuggestedCategory(category);
+        return resolve(proposal, ProposalStatus.ALTERNATIVE_SUGGESTED, decision);
+    }
+
+    private CategoryProposalDto resolve(CategoryProposal proposal, ProposalStatus status,
+                                        CategoryProposalDecisionRequest decision) {
+        proposal.setStatus(status);
+        proposal.setAdminResponse(decision != null ? blankToNull(decision.adminResponse()) : null);
+        proposal.setResolvedAt(LocalDateTime.now());
+        return toDto(proposalRepository.save(proposal));
+    }
+
+    private CategoryProposal findPendingOrThrow(Long id) {
+        CategoryProposal proposal = proposalRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Request not found."));
+        if (proposal.getStatus() != ProposalStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "This request has already been processed.");
+        }
+        return proposal;
     }
 
     private CategoryProposalDto toDto(CategoryProposal p) {

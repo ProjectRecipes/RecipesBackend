@@ -7,6 +7,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import rs.recipes.projectrecipesbackend.domain.User;
 import rs.recipes.projectrecipesbackend.domain.enums.ProposalStatus;
+import rs.recipes.projectrecipesbackend.dto.CategoryProposalDecisionRequest;
 import rs.recipes.projectrecipesbackend.dto.CategoryProposalDto;
 import rs.recipes.projectrecipesbackend.dto.CategoryProposalRequest;
 import rs.recipes.projectrecipesbackend.service.CategoryProposalService;
@@ -36,5 +37,23 @@ public class CategoryProposalController {
     @GetMapping("/admin/category-proposals")
     public List<CategoryProposalDto> getAll(@RequestParam(required = false) ProposalStatus status) {
         return proposalService.getAll(status);
+    }
+
+    @PutMapping("/admin/category-proposals/{id}/accept")
+    public CategoryProposalDto accept(@PathVariable Long id,
+                                      @Valid @RequestBody(required = false) CategoryProposalDecisionRequest decision) {
+        return proposalService.accept(id, decision);
+    }
+
+    @PutMapping("/admin/category-proposals/{id}/reject")
+    public CategoryProposalDto reject(@PathVariable Long id,
+                                      @Valid @RequestBody(required = false) CategoryProposalDecisionRequest decision) {
+        return proposalService.reject(id, decision);
+    }
+
+    @PutMapping("/admin/category-proposals/{id}/suggest-alternative")
+    public CategoryProposalDto suggestAlternative(@PathVariable Long id,
+                                                  @Valid @RequestBody CategoryProposalDecisionRequest decision) {
+        return proposalService.suggestAlternative(id, decision);
     }
 }
