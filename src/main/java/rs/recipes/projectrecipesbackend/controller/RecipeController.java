@@ -1,23 +1,28 @@
 package rs.recipes.projectrecipesbackend.controller;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import rs.recipes.projectrecipesbackend.domain.User;
+import rs.recipes.projectrecipesbackend.dto.PageDto;
 import rs.recipes.projectrecipesbackend.dto.RecipeSummaryDto;
 import rs.recipes.projectrecipesbackend.service.HomeService;
+import rs.recipes.projectrecipesbackend.service.RecipeSearchService;
 
 import java.util.List;
 
-/** Home page endpoints (functionality 7). */
 @RestController
 @RequestMapping("/api/recipes")
 @RequiredArgsConstructor
 public class RecipeController {
 
     private final HomeService homeService;
+    private final RecipeSearchService recipeSearchService;
 
     /** Available to everyone, including guests. */
     @GetMapping("/popular")
@@ -35,5 +40,13 @@ public class RecipeController {
     @GetMapping("/cookable")
     public List<RecipeSummaryDto> getCookableRecipes(@AuthenticationPrincipal User currentUser) {
         return homeService.getCookableRecipes(currentUser.getId());
+    }
+
+    /** Available to everyone. Example: /api/recipes/search?name=pan&page=0&size=12 */
+    @GetMapping("/search")
+    public PageDto<RecipeSummaryDto> searchRecipes(
+            @RequestParam(required = false) String name,
+            @PageableDefault(size = 12, sort = "title") Pageable pageable) {
+        return recipeSearchService.search(name, pageable);
     }
 }
