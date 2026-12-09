@@ -1,12 +1,16 @@
 package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import rs.recipes.projectrecipesbackend.domain.enums.ProposalStatus;
 import rs.recipes.projectrecipesbackend.domain.lookup.IngredientCategory;
 
 import java.time.LocalDateTime;
 
+@Getter
+@Setter
 @Entity
 @Table(name = "category_proposals")
 public class CategoryProposal {

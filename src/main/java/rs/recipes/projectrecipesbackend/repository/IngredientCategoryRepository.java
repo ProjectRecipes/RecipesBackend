@@ -6,4 +6,6 @@ import rs.recipes.projectrecipesbackend.domain.lookup.IngredientCategory;
 
 @Repository
 public interface IngredientCategoryRepository extends JpaRepository<IngredientCategory, Long> {
+
+    boolean existsByNameIgnoreCase(String name);
 }
