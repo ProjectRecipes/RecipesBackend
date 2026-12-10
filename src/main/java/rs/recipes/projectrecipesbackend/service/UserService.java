@@ -2,6 +2,7 @@ package rs.recipes.projectrecipesbackend.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +11,8 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 import rs.recipes.projectrecipesbackend.domain.User;
+import rs.recipes.projectrecipesbackend.domain.enums.Role;
+import rs.recipes.projectrecipesbackend.dto.AdminUserDto;
 import rs.recipes.projectrecipesbackend.dto.UpdateProfileRequest;
 import rs.recipes.projectrecipesbackend.dto.UserProfileDto;
 import rs.recipes.projectrecipesbackend.repository.RecipeRepository;
@@ -18,6 +21,7 @@ import rs.recipes.projectrecipesbackend.repository.UserRepository;
 
 import java.io.IOException;
 import java.nio.file.*;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -107,5 +111,30 @@ public class UserService {
 
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    @Transactional(readOnly = true)
+    public List<AdminUserDto> getAllUsers() {
+        return userRepository.findAll(Sort.by("username")).stream()
+                .map(this::toAdminDto)
+                .toList();
+    }
+
+    @Transactional
+    public AdminUserDto grantAdminRole(Long userId) {
+        User user = getById(userId);
+        if (!user.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User has not activated the account yet.");
+        }
+        if (user.getRole() == Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "User is already an administrator.");
+        }
+        user.setRole(Role.ADMIN);
+        return toAdminDto(user);
+    }
+
+    private AdminUserDto toAdminDto(User user) {
+        return new AdminUserDto(user.getId(), user.getUsername(), user.getEmail(),
+                user.getRole().name(), user.isEnabled());
     }
 }

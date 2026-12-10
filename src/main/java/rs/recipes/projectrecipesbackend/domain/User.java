@@ -90,7 +90,7 @@ public class User implements UserDetails {
     }
 
     public void setPassword(String password) {
-        this.lastPasswordResetDate = new Timestamp(System.currentTimeMillis());
+        this.lastPasswordResetDate = new Timestamp(System.currentTimeMillis() / 1000 * 1000);
         this.password = password;
     }
 

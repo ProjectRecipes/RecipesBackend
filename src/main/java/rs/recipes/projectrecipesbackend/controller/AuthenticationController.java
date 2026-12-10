@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import rs.recipes.projectrecipesbackend.domain.User;
@@ -74,5 +75,25 @@ public class AuthenticationController {
     @GetMapping("/check-email")
     public ResponseEntity<AvailabilityResponse> checkEmail(@RequestParam String email) {
         return ResponseEntity.ok(new AvailabilityResponse(authService.isEmailAvailable(email)));
+    }
+
+    @PostMapping("/change-password")
+    public ResponseEntity<UserTokenState> changePassword(@AuthenticationPrincipal User currentUser,
+                                                         @Valid @RequestBody ChangePasswordRequest request) {
+        User user = authService.changePassword(currentUser.getId(), request);
+        String jwt = tokenUtils.generateToken(user);
+        return ResponseEntity.ok(new UserTokenState(jwt, tokenUtils.getExpiredIn(), user.getUsername(), user.getRole().name()));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.forgotPassword(request.getEmail());
+        return ResponseEntity.ok(Map.of("message", "If an account with that email exists, a password reset link has been sent."));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(Map.of("message", "Password has been reset. You can now log in."));
     }
 }
