@@ -13,7 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-@RestControllerAdvice(assignableTypes = AuthenticationController.class)
+@RestControllerAdvice(assignableTypes = {AuthenticationController.class, AdminUserController.class})
 public class AuthExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)

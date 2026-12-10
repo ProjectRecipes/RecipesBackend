@@ -69,7 +69,8 @@ public class WebSecurityConfig {
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.exceptionHandling(exceptionHandling -> exceptionHandling.authenticationEntryPoint(restAuthenticationEntryPoint));
         http.authorizeHttpRequests(request -> {
-            request.requestMatchers("/api/auth/**").permitAll()
+            request.requestMatchers("/api/auth/change-password").authenticated()
+                    .requestMatchers("/api/auth/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/recipes/popular", "/api/recipes/newest", "/api/recipes/search").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/lookups/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
