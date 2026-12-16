@@ -7,6 +7,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import rs.recipes.projectrecipesbackend.domain.CategoryProposal;
 import rs.recipes.projectrecipesbackend.domain.User;
+import rs.recipes.projectrecipesbackend.domain.enums.NotificationTargetType;
+import rs.recipes.projectrecipesbackend.domain.enums.NotificationType;
 import rs.recipes.projectrecipesbackend.domain.enums.ProposalStatus;
 import rs.recipes.projectrecipesbackend.domain.lookup.IngredientCategory;
 import rs.recipes.projectrecipesbackend.dto.CategoryProposalDecisionRequest;
@@ -25,6 +27,7 @@ public class CategoryProposalService {
 
     private final CategoryProposalRepository proposalRepository;
     private final IngredientCategoryRepository categoryRepository;
+    private final NotificationService notificationService;
 
     @Transactional
     public CategoryProposalDto create(User proposer, CategoryProposalRequest request) {
@@ -45,7 +48,12 @@ public class CategoryProposalService {
         proposal.setItemName(request.itemName().trim());
         proposal.setProposedCategoryName(categoryName);
         proposal.setExplanation(blankToNull(request.explanation()));
-        return toDto(proposalRepository.save(proposal));
+        CategoryProposal saved = proposalRepository.save(proposal);
+
+        notificationService.notifyAdmins(NotificationType.CATEGORY_PROPOSAL_CREATED,
+                proposer.getUsername() + " proposed a new category \"" + categoryName + "\" for " + saved.getItemName() + ".",
+                NotificationTargetType.CATEGORY_PROPOSAL, saved.getId());
+        return toDto(saved);
     }
 
     @Transactional(readOnly = true)
@@ -105,7 +113,22 @@ public class CategoryProposalService {
         proposal.setStatus(status);
         proposal.setAdminResponse(decision != null ? blankToNull(decision.adminResponse()) : null);
         proposal.setResolvedAt(LocalDateTime.now());
-        return toDto(proposalRepository.save(proposal));
+        CategoryProposal saved = proposalRepository.save(proposal);
+
+        notificationService.notify(saved.getProposer(), NotificationType.CATEGORY_PROPOSAL_RESOLVED,
+                decisionMessage(saved), NotificationTargetType.CATEGORY_PROPOSAL, saved.getId());
+        return toDto(saved);
+    }
+
+    private String decisionMessage(CategoryProposal p) {
+        String name = "\"" + p.getProposedCategoryName() + "\"";
+        return switch (p.getStatus()) {
+            case ACCEPTED -> "Your request for the category " + name + " was accepted.";
+            case REJECTED -> "Your request for the category " + name + " was rejected.";
+            case ALTERNATIVE_SUGGESTED -> "For your request " + name + " the administrator suggested the existing category \""
+                    + p.getSuggestedCategory().getName() + "\".";
+            case PENDING -> "Your request for the category " + name + " is waiting for review.";
+        };
     }
 
     private CategoryProposal findPendingOrThrow(Long id) {
