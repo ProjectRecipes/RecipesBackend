@@ -1,19 +1,18 @@
 package rs.recipes.projectrecipesbackend.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import rs.recipes.projectrecipesbackend.domain.User;
-import rs.recipes.projectrecipesbackend.dto.PageDto;
-import rs.recipes.projectrecipesbackend.dto.RecipeSearchFilter;
-import rs.recipes.projectrecipesbackend.dto.RecipeSummaryDto;
+import rs.recipes.projectrecipesbackend.dto.*;
 import rs.recipes.projectrecipesbackend.service.HomeService;
 import rs.recipes.projectrecipesbackend.service.RecipeSearchService;
-
+import rs.recipes.projectrecipesbackend.service.RecipeService;
+import java.net.URI;
 import java.util.List;
 
 @RestController
@@ -23,6 +22,7 @@ public class RecipeController {
 
     private final HomeService homeService;
     private final RecipeSearchService recipeSearchService;
+    private final RecipeService recipeService;
 
     /** Available to everyone, including guests. */
     @GetMapping("/popular")
@@ -49,4 +49,20 @@ public class RecipeController {
             @PageableDefault(size = 12, sort = "title") Pageable pageable) {
         return recipeSearchService.search(filter, pageable);
     }
+
+    /** Only for logged-in users: the author is taken from the JWT. */
+    @PostMapping
+    public ResponseEntity<RecipeDetailsResponse> createRecipe(@AuthenticationPrincipal User currentUser,
+                                                              @Valid @RequestBody CreateRecipeRequest request) {
+        RecipeDetailsResponse created = recipeService.createRecipe(currentUser.getId(), request);
+        return ResponseEntity.created(URI.create("/api/recipes/" + created.getId())).body(created);
+    }
+
+    /** Available to everyone, including guests. */
+    @GetMapping("/{id}")
+    public RecipeDetailsResponse getRecipe(@PathVariable Long id) {
+        return recipeService.getRecipe(id);
+    }
+
+
 }
