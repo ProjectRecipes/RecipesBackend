@@ -2,6 +2,7 @@ package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.Setter;
 import rs.recipes.projectrecipesbackend.domain.enums.Measurement;
 
 import java.time.LocalDate;
@@ -9,6 +10,7 @@ import java.time.LocalDate;
 @Entity
 @Table(name = "pantry_items")
 @Getter
+@Setter
 public class PantryItem {
 
     @Id
