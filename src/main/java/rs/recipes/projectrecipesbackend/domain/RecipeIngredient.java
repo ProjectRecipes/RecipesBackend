@@ -2,11 +2,13 @@ package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.Setter;
 import rs.recipes.projectrecipesbackend.domain.enums.Measurement;
 
 @Entity
 @Table(name = "recipe_ingredients")
 @Getter
+@Setter
 public class RecipeIngredient {
 
     @Id

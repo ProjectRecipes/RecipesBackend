@@ -2,6 +2,7 @@ package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
 import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import rs.recipes.projectrecipesbackend.domain.lookup.DietType;
@@ -17,6 +18,7 @@ import java.util.Set;
 @Entity
 @Table(name = "recipes")
 @Getter
+@Setter
 public class Recipe {
 
     @Id
@@ -92,4 +94,10 @@ public class Recipe {
 
     @UpdateTimestamp
     private LocalDateTime updatedAt;
+
+    public void addIngredient(RecipeIngredient recipeIngredient) {
+        recipeIngredient.setRecipe(this);
+        ingredients.add(recipeIngredient);
+    }
+
 }

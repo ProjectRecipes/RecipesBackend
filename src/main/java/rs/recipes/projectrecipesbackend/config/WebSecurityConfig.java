@@ -72,6 +72,7 @@ public class WebSecurityConfig {
             request.requestMatchers("/api/auth/change-password").authenticated()
                     .requestMatchers("/api/auth/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/recipes/popular", "/api/recipes/newest", "/api/recipes/search").permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/recipes/{id:\\d+}").permitAll()
                     .requestMatchers(HttpMethod.GET, "/api/lookups/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                     .requestMatchers("/error").permitAll()
