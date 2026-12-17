@@ -8,8 +8,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
 
-/** Returns errors from LookupController and CategoryProposalController as {"message": "..."} with the right HTTP status. */
-@RestControllerAdvice(assignableTypes = {LookupController.class, CategoryProposalController.class})
+/** Returns errors from the lookup, category proposal, ingredient and pantry controllers as {"message": "..."} with the right HTTP status. */
+@RestControllerAdvice(assignableTypes = {LookupController.class, CategoryProposalController.class,
+        IngredientController.class, PantryController.class})
 public class LookupExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
