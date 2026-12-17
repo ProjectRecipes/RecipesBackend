@@ -1,6 +1,8 @@
 package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 import rs.recipes.projectrecipesbackend.domain.enums.PreparationType;
 
 import java.util.ArrayList;
@@ -8,6 +10,8 @@ import java.util.List;
 
 @Entity
 @Table(name = "recipe_steps")
+@Getter
+@Setter
 public class RecipeStep {
 
     @Id

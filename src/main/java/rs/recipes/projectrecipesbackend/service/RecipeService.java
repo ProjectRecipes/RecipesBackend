@@ -5,10 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import rs.recipes.projectrecipesbackend.domain.Ingredient;
-import rs.recipes.projectrecipesbackend.domain.Recipe;
-import rs.recipes.projectrecipesbackend.domain.RecipeIngredient;
-import rs.recipes.projectrecipesbackend.domain.User;
+import rs.recipes.projectrecipesbackend.domain.*;
 import rs.recipes.projectrecipesbackend.domain.lookup.DietType;
 import rs.recipes.projectrecipesbackend.domain.lookup.LookupEntity;
 import rs.recipes.projectrecipesbackend.dto.*;
@@ -74,6 +71,19 @@ public class RecipeService {
             }
         }
 
+        if (request.getSteps() != null) {
+            int order = 1;
+            for (RecipeStepRequest item : request.getSteps()) {
+                RecipeStep step = new RecipeStep();
+                step.setStepOrder(order++);
+                step.setTitle(blankToNull(item.getTitle()));
+                step.setDescription(item.getDescription().trim());
+                step.setPreparationType(item.getPreparationType());
+                step.setDurationMinutes(item.getDurationMinutes());
+                recipe.addStep(step);
+            }
+        }
+
         recipeRepository.save(recipe);
         return toDetails(recipe);
     }
@@ -114,6 +124,10 @@ public class RecipeService {
                 recipe.getStory(),
                 recipe.getAuthorRegion(),
                 recipe.getIngredients().stream().map(this::toIngredientResponse).toList(),
+                recipe.getSteps().stream()
+                        .sorted(Comparator.comparing(RecipeStep::getStepOrder))
+                        .map(this::toStepResponse)
+                        .toList(),
                 recipe.getCreatedAt(),
                 recipe.getUpdatedAt());
     }
@@ -150,4 +164,14 @@ public class RecipeService {
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
+
+    private RecipeStepResponse toStepResponse(RecipeStep step) {
+        return new RecipeStepResponse(
+                step.getStepOrder(),
+                step.getTitle(),
+                step.getDescription(),
+                step.getPreparationType().name(),
+                step.getDurationMinutes());
+    }
+
 }
