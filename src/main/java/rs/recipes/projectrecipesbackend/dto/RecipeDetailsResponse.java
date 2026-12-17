@@ -19,11 +19,13 @@ public class RecipeDetailsResponse {
     private List<RecipeIngredientResponse> ingredients;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private List<RecipeStepResponse> steps;
 
     public RecipeDetailsResponse(Long id, String title, AuthorDto author, LookupDto mealType, LookupDto dishType,
                                  List<LookupDto> dietTypes, List<LookupDto> allergens, Integer servings,
                                  Integer prepTimeMinutes, String story, String authorRegion,
                                  List<RecipeIngredientResponse> ingredients,
+                                 List<RecipeStepResponse> steps,
                                  LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.title = title;
@@ -37,6 +39,7 @@ public class RecipeDetailsResponse {
         this.story = story;
         this.authorRegion = authorRegion;
         this.ingredients = ingredients;
+        this.steps = steps;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
@@ -95,5 +98,9 @@ public class RecipeDetailsResponse {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public List<RecipeStepResponse> getSteps() {
+        return steps;
     }
 }

@@ -100,4 +100,9 @@ public class Recipe {
         ingredients.add(recipeIngredient);
     }
 
+    public void addStep(RecipeStep step) {
+        step.setRecipe(this);
+        steps.add(step);
+    }
+
 }

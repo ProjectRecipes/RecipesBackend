@@ -35,11 +35,22 @@ public class CreateRecipeRequest {
     @Valid
     private List<RecipeIngredientRequest> ingredients = new ArrayList<>();
 
+    @Valid
+    private List<RecipeStepRequest> steps = new ArrayList<>();
+
     public CreateRecipeRequest() {
     }
 
     public String getTitle() {
         return title;
+    }
+
+    public List<RecipeStepRequest> getSteps() {
+        return steps;
+    }
+
+    public void setSteps(List<RecipeStepRequest> steps) {
+        this.steps = steps;
     }
 
     public void setTitle(String title) {
@@ -101,4 +112,6 @@ public class CreateRecipeRequest {
     public void setIngredients(List<RecipeIngredientRequest> ingredients) {
         this.ingredients = ingredients;
     }
+
+
 }
