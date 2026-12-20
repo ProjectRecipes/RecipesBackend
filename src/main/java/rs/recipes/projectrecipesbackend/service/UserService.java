@@ -2,6 +2,8 @@ package rs.recipes.projectrecipesbackend.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -10,11 +12,10 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+import rs.recipes.projectrecipesbackend.domain.Recipe;
 import rs.recipes.projectrecipesbackend.domain.User;
 import rs.recipes.projectrecipesbackend.domain.enums.Role;
-import rs.recipes.projectrecipesbackend.dto.AdminUserDto;
-import rs.recipes.projectrecipesbackend.dto.UpdateProfileRequest;
-import rs.recipes.projectrecipesbackend.dto.UserProfileDto;
+import rs.recipes.projectrecipesbackend.dto.*;
 import rs.recipes.projectrecipesbackend.repository.RecipeRepository;
 import rs.recipes.projectrecipesbackend.repository.RegionRepository;
 import rs.recipes.projectrecipesbackend.repository.UserRepository;
@@ -37,6 +38,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final RecipeRepository recipeRepository;
     private final RegionRepository regionRepository;
+    private final RecipeSummaryMapper recipeSummaryMapper;
 
     @Value("${app.upload-dir}")
     private String uploadDir;
@@ -48,6 +50,20 @@ public class UserService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
         }
         return toDto(user);
+    }
+
+    @Transactional(readOnly = true)
+    public PageDto<RecipeSummaryDto> getUserRecipes(String username, Pageable pageable) {
+        User user = userRepository.findByUsername(username);
+        if (user == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        }
+
+        Page<Recipe> page = recipeRepository.findByAuthorId(user.getId(), pageable);
+        List<RecipeSummaryDto> content = recipeSummaryMapper.toDtos(page.getContent());
+
+        return new PageDto<>(content, page.getNumber(), page.getSize(),
+                page.getTotalElements(), page.getTotalPages());
     }
 
     @Transactional
