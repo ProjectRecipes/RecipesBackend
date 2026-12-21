@@ -20,12 +20,17 @@ public class RecipeDetailsResponse {
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private List<RecipeStepResponse> steps;
+    private ImageDto mainImage;
+    private List<ImageDto> images;
+    private String videoUrl;
+    private OriginDto origin;
 
     public RecipeDetailsResponse(Long id, String title, AuthorDto author, LookupDto mealType, LookupDto dishType,
                                  List<LookupDto> dietTypes, List<LookupDto> allergens, Integer servings,
                                  Integer prepTimeMinutes, String story, String authorRegion,
                                  List<RecipeIngredientResponse> ingredients,
                                  List<RecipeStepResponse> steps,
+                                 ImageDto mainImage, List<ImageDto> images, String videoUrl, OriginDto origin,
                                  LocalDateTime createdAt, LocalDateTime updatedAt) {
         this.id = id;
         this.title = title;
@@ -42,6 +47,10 @@ public class RecipeDetailsResponse {
         this.steps = steps;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
+        this.mainImage = mainImage;
+        this.images = images;
+        this.videoUrl = videoUrl;
+        this.origin = origin;
     }
 
     public Long getId() {
@@ -102,5 +111,21 @@ public class RecipeDetailsResponse {
 
     public List<RecipeStepResponse> getSteps() {
         return steps;
+    }
+
+    public ImageDto getMainImage() {
+        return mainImage;
+    }
+
+    public List<ImageDto> getImages() {
+        return images;
+    }
+
+    public String getVideoUrl() {
+        return videoUrl;
+    }
+
+    public OriginDto getOrigin() {
+        return origin;
     }
 }

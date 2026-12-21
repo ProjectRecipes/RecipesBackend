@@ -4,12 +4,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import rs.recipes.projectrecipesbackend.domain.*;
 import rs.recipes.projectrecipesbackend.domain.lookup.DietType;
 import rs.recipes.projectrecipesbackend.domain.lookup.LookupEntity;
 import rs.recipes.projectrecipesbackend.dto.*;
 import rs.recipes.projectrecipesbackend.repository.*;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.util.Comparator;
 import java.util.HashSet;
@@ -36,8 +38,12 @@ public class RecipeService {
     @Autowired
     private IngredientRepository ingredientRepository;
 
+    @Autowired
+    private FileStorageService fileStorageService;
+
     @Transactional
-    public RecipeDetailsResponse createRecipe(Long authorId, CreateRecipeRequest request) {
+    public RecipeDetailsResponse createRecipe(Long authorId, CreateRecipeRequest request,
+                                              MultipartFile mainPhoto, List<MultipartFile> photos, MultipartFile video) {
         User author = userRepository.findById(authorId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
 
@@ -84,7 +90,16 @@ public class RecipeService {
             }
         }
 
-        recipeRepository.save(recipe);
+        recipe.setOrigin(toOrigin(request.getOrigin()));
+
+        List<MultipartFile> extraPhotos = withoutEmpty(photos);
+        fileStorageService.validateImage(mainPhoto);
+        extraPhotos.forEach(fileStorageService::validateImage);
+        recipe.setVideoUrl(resolveVideo(video, request.getVideoUrl()));
+        recipe.setMainImage(storePhoto(mainPhoto, author));
+        extraPhotos.forEach(photo -> recipe.getImages().add(storePhoto(photo, author)));
+
+        recipeRepository.saveAndFlush(recipe);
         return toDetails(recipe);
     }
 
@@ -128,6 +143,10 @@ public class RecipeService {
                         .sorted(Comparator.comparing(RecipeStep::getStepOrder))
                         .map(this::toStepResponse)
                         .toList(),
+                toImageDto(recipe.getMainImage()),
+                recipe.getImages().stream().map(this::toImageDto).toList(),
+                fullUrl(recipe.getVideoUrl()),
+                toOriginDto(recipe.getOrigin()),
                 recipe.getCreatedAt(),
                 recipe.getUpdatedAt());
     }
@@ -172,6 +191,114 @@ public class RecipeService {
                 step.getDescription(),
                 step.getPreparationType().name(),
                 step.getDurationMinutes());
+    }
+
+    @Transactional
+    public RecipeDetailsResponse addPhotos(Long recipeId, Long userId, List<MultipartFile> photos) {
+        Recipe recipe = getOwnRecipe(recipeId, userId);
+        List<MultipartFile> newPhotos = withoutEmpty(photos);
+        if (newPhotos.isEmpty()) {
+            throw badRequest("At least one photo is required.");
+        }
+        newPhotos.forEach(fileStorageService::validateImage);
+        newPhotos.forEach(photo -> recipe.getImages().add(storePhoto(photo, recipe.getAuthor())));
+        recipeRepository.flush(); // the new photos get their ids before they are returned
+        return toDetails(recipe);
+    }
+
+    @Transactional
+    public RecipeDetailsResponse setVideo(Long recipeId, Long userId, MultipartFile video, String videoUrl) {
+        Recipe recipe = getOwnRecipe(recipeId, userId);
+        String resolved = resolveVideo(video, videoUrl);
+        if (resolved == null) {
+            throw badRequest("Send a video file or a video link.");
+        }
+        recipe.setVideoUrl(resolved);
+        return toDetails(recipe);
+    }
+
+    private Recipe getOwnRecipe(Long recipeId, Long userId) {
+        Recipe recipe = recipeRepository.findById(recipeId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipe not found."));
+        if (!recipe.getAuthor().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the author can add media to this recipe.");
+        }
+        return recipe;
+    }
+
+    private String resolveVideo(MultipartFile file, String link) {
+        boolean hasFile = file != null && !file.isEmpty();
+        String url = blankToNull(link);
+        if (hasFile && url != null) {
+            throw badRequest("Send either a video file or a video link, not both.");
+        }
+        if (hasFile) {
+            fileStorageService.validateVideo(file);
+            return fileStorageService.store(file, "recipe-videos");
+        }
+        if (url != null && (url.length() > 255 || !url.matches("https?://\\S+"))) {
+            throw badRequest("Video link must start with http:// or https:// and have at most 255 characters.");
+        }
+        return url;
+    }
+
+    private Image storePhoto(MultipartFile file, User uploadedBy) {
+        Image image = new Image();
+        image.setPath(fileStorageService.store(file, "recipe-photos"));
+        image.setContentType(file.getContentType());
+        image.setSize(file.getSize());
+        image.setUploadedBy(uploadedBy);
+        return image;
+    }
+
+    private static List<MultipartFile> withoutEmpty(List<MultipartFile> files) {
+        return files == null ? List.of() : files.stream().filter(file -> !file.isEmpty()).toList();
+    }
+
+    private Origin toOrigin(OriginDto dto) {
+        if (dto == null) {
+            return null;
+        }
+        String country = blankToNull(dto.getCountry());
+        String region = blankToNull(dto.getRegion());
+        String city = blankToNull(dto.getCity());
+        boolean hasPlace = country != null || region != null || city != null;
+        boolean hasLatitude = dto.getLatitude() != null;
+        boolean hasLongitude = dto.getLongitude() != null;
+
+        if (!hasPlace && !hasLatitude && !hasLongitude) {
+            return null; // the form was left empty
+        }
+        if (!hasPlace) {
+            throw badRequest("Origin must have a country, region or city.");
+        }
+        if (hasLatitude != hasLongitude) {
+            throw badRequest("Origin needs both latitude and longitude, or neither.");
+        }
+
+        Origin origin = new Origin();
+        origin.setCountry(country);
+        origin.setRegion(region);
+        origin.setCity(city);
+        origin.setLatitude(dto.getLatitude());
+        origin.setLongitude(dto.getLongitude());
+        return origin;
+    }
+
+    private OriginDto toOriginDto(Origin origin) {
+        return origin == null ? null : new OriginDto(origin.getCountry(), origin.getRegion(), origin.getCity(),
+                origin.getLatitude(), origin.getLongitude());
+    }
+
+    private ImageDto toImageDto(Image image) {
+        return image == null ? null : new ImageDto(image.getId(), fullUrl(image.getPath()));
+    }
+
+    private String fullUrl(String path) {
+        if (path == null || !path.startsWith("/uploads/")) {
+            return path;
+        }
+        return ServletUriComponentsBuilder.fromCurrentContextPath().path(path).toUriString();
     }
 
 }
