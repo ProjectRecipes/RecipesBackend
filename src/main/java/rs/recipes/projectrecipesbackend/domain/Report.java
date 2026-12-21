@@ -1,6 +1,8 @@
 package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import rs.recipes.projectrecipesbackend.domain.enums.ReportStatus;
 import rs.recipes.projectrecipesbackend.domain.enums.ReportTargetType;
@@ -9,6 +11,8 @@ import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "reports")
+@Getter
+@Setter
 public class Report {
 
     @Id
