@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import rs.recipes.projectrecipesbackend.domain.Notification;
 import rs.recipes.projectrecipesbackend.domain.User;
@@ -13,18 +15,20 @@ import rs.recipes.projectrecipesbackend.domain.enums.Role;
 import rs.recipes.projectrecipesbackend.dto.NotificationDto;
 import rs.recipes.projectrecipesbackend.repository.NotificationRepository;
 import rs.recipes.projectrecipesbackend.repository.UserRepository;
+import rs.recipes.projectrecipesbackend.websocket.NotificationWebSocketHandler;
 
 import java.util.List;
 
-/** Creates notifications and lets each user read and mark their own notifications (US-14). */
+/** Creates notifications, pushes them in real time and lets each user read and mark their own notifications (US-14). */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final UserRepository userRepository;
+    private final NotificationWebSocketHandler webSocketHandler;
 
-    /** Saves a notification for one user. */
+    /** Saves a notification for one user and sends it to their open sessions after the transaction commits. */
     @Transactional
     public void notify(User recipient, NotificationType type, String message,
                        NotificationTargetType targetType, Long targetId) {
@@ -34,7 +38,19 @@ public class NotificationService {
         notification.setMessage(message);
         notification.setTargetType(targetType);
         notification.setTargetId(targetId);
-        notificationRepository.save(notification);
+
+        NotificationDto dto = toDto(notificationRepository.save(notification));
+        String username = recipient.getUsername();
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    webSocketHandler.sendToUser(username, dto);
+                }
+            });
+        } else {
+            webSocketHandler.sendToUser(username, dto);
+        }
     }
 
     /** Saves the same notification for every administrator. */
