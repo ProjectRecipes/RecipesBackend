@@ -2,11 +2,16 @@ package rs.recipes.projectrecipesbackend.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import rs.recipes.projectrecipesbackend.domain.User;
+import rs.recipes.projectrecipesbackend.dto.PageDto;
+import rs.recipes.projectrecipesbackend.dto.RecipeSummaryDto;
 import rs.recipes.projectrecipesbackend.dto.UpdateProfileRequest;
 import rs.recipes.projectrecipesbackend.dto.UserProfileDto;
 import rs.recipes.projectrecipesbackend.service.UserService;
@@ -36,4 +41,12 @@ public class UserController {
                                              @RequestParam("file") MultipartFile file) throws IOException {
         return userService.uploadProfileImage(currentUser.getId(), file);
     }
+
+    @GetMapping("/{username}/recipes")
+    public PageDto<RecipeSummaryDto> getUserRecipes(
+            @PathVariable String username,
+            @PageableDefault(size = 12, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
+        return userService.getUserRecipes(username, pageable);
+    }
+
 }

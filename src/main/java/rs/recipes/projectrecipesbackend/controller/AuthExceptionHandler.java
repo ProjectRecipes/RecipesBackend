@@ -1,5 +1,6 @@
 package rs.recipes.projectrecipesbackend.controller;
 
+import org.apache.catalina.startup.UserConfig;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -14,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-@RestControllerAdvice(assignableTypes = {AuthenticationController.class, AdminUserController.class, RecipeController.class})
+@RestControllerAdvice(assignableTypes = {AuthenticationController.class, AdminUserController.class, RecipeController.class, UserController.class})
 public class AuthExceptionHandler {
 
     @ExceptionHandler(ResponseStatusException.class)
