@@ -76,6 +76,7 @@ public class WebSecurityConfig {
                     .requestMatchers(HttpMethod.GET, "/api/lookups/**").permitAll()
                     .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
                     .requestMatchers("/error").permitAll()
+                    .requestMatchers("/ws/**").permitAll()
                     .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                     .requestMatchers("/api/admin/**").hasRole("ADMIN")
                     .anyRequest().authenticated();
