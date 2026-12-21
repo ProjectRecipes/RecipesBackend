@@ -19,4 +19,11 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     boolean existsByReporterIdAndTargetTypeAndTargetIdAndStatus(
             Long reporterId, ReportTargetType targetType, Long targetId, ReportStatus status);
+
+    List<Report> findAllByOrderByCreatedAtDesc();
+
+    List<Report> findByStatusInOrderByCreatedAtDesc(List<ReportStatus> statuses);
+
+    /** Other reports of the same content that are still waiting for review. */
+    List<Report> findByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
 }

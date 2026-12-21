@@ -1,6 +1,7 @@
 package rs.recipes.projectrecipesbackend.domain;
 
 import jakarta.persistence.*;
+import lombok.Getter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -10,6 +11,7 @@ import java.util.List;
 
 @Entity
 @Table(name = "comments")
+@Getter
 public class Comment {
 
     @Id
