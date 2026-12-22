@@ -14,6 +14,10 @@ import rs.recipes.projectrecipesbackend.service.RecipeSearchService;
 import rs.recipes.projectrecipesbackend.service.RecipeService;
 import java.net.URI;
 import java.util.List;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Encoding;
+import org.springframework.http.MediaType;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/recipes")
@@ -50,15 +54,35 @@ public class RecipeController {
         return recipeSearchService.search(filter, pageable);
     }
 
-    /** Only for logged-in users: the author is taken from the JWT. */
-    @PostMapping
-    public ResponseEntity<RecipeDetailsResponse> createRecipe(@AuthenticationPrincipal User currentUser,
-                                                              @Valid @RequestBody CreateRecipeRequest request) {
-        RecipeDetailsResponse created = recipeService.createRecipe(currentUser.getId(), request);
+    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+            encoding = @Encoding(name = "recipe", contentType = MediaType.APPLICATION_JSON_VALUE)))
+    public ResponseEntity<RecipeDetailsResponse> createRecipe(
+            @AuthenticationPrincipal User currentUser,
+            @Valid @RequestPart("recipe") CreateRecipeRequest request,
+            @RequestPart("mainPhoto") MultipartFile mainPhoto,
+            @RequestPart(value = "photos", required = false) List<MultipartFile> photos,
+            @RequestPart(value = "video", required = false) MultipartFile video) {
+        RecipeDetailsResponse created =
+                recipeService.createRecipe(currentUser.getId(), request, mainPhoto, photos, video);
         return ResponseEntity.created(URI.create("/api/recipes/" + created.getId())).body(created);
     }
 
-    /** Available to everyone, including guests. */
+    @PostMapping(value = "/{id}/photos", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RecipeDetailsResponse addPhotos(@AuthenticationPrincipal User currentUser,
+                                           @PathVariable Long id,
+                                           @RequestPart("photos") List<MultipartFile> photos) {
+        return recipeService.addPhotos(id, currentUser.getId(), photos);
+    }
+
+    @PostMapping(value = "/{id}/video", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public RecipeDetailsResponse setVideo(@AuthenticationPrincipal User currentUser,
+                                          @PathVariable Long id,
+                                          @RequestPart(value = "video", required = false) MultipartFile video,
+                                          @RequestParam(value = "videoUrl", required = false) String videoUrl) {
+        return recipeService.setVideo(id, currentUser.getId(), video, videoUrl);
+    }
+
     @GetMapping("/{id}")
     public RecipeDetailsResponse getRecipe(@PathVariable Long id) {
         return recipeService.getRecipe(id);

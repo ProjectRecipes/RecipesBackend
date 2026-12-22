@@ -38,6 +38,12 @@ public class CreateRecipeRequest {
     @Valid
     private List<RecipeStepRequest> steps = new ArrayList<>();
 
+    @Size(max = 255, message = "Video link must be at most 255 characters.")
+    private String videoUrl;
+
+    @Valid
+    private OriginDto origin;
+
     public CreateRecipeRequest() {
     }
 
@@ -113,5 +119,19 @@ public class CreateRecipeRequest {
         this.ingredients = ingredients;
     }
 
+    public String getVideoUrl() {
+        return videoUrl;
+    }
 
+    public void setVideoUrl(String videoUrl) {
+        this.videoUrl = videoUrl;
+    }
+
+    public OriginDto getOrigin() {
+        return origin;
+    }
+
+    public void setOrigin(OriginDto origin) {
+        this.origin = origin;
+    }
 }
