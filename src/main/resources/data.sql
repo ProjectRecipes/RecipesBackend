@@ -170,3 +170,45 @@ FROM (VALUES
           ('Chocolate cake', 3, 'Cool the cake', 'Let the cake cool before serving.', 'OTHER', NULL))
          AS v(recipe, step_order, title, description, preparation_type, minutes)
          JOIN recipes r ON r.title = v.recipe;
+-- =====================================================================
+-- US-3.3 / US-14 test data for KT2 (Nikolina): category requests in every status and notifications
+-- =====================================================================
+
+-- category created by the accepted request below
+INSERT INTO ingredient_categories (name) VALUES ('legumes');
+
+INSERT INTO category_proposals (proposer_id, item_name, proposed_category_name, explanation, status,
+                                suggested_category_id, admin_response, created_at, resolved_at)
+SELECT u.id, v.item, v.category, v.explanation, v.status,
+       (SELECT c.id FROM ingredient_categories c WHERE c.name = v.suggested),
+       v.response, now() - make_interval(hours => v.hours_ago),
+       CASE WHEN v.status = 'PENDING' THEN NULL ELSE now() - make_interval(hours => v.hours_ago - 2) END
+FROM (VALUES
+          ('user',   'Tofu',        'Plant proteins',    'Tofu does not fit any existing category.', 'PENDING',               NULL,      NULL, 2),
+          ('marko',  'Oat milk',    'Milk alternatives', 'Plant-based milks need their own category.', 'PENDING',             NULL,      NULL, 5),
+          ('jelena', 'Chia seeds',  'Seeds',             'Seeds are not nuts.',                      'PENDING',               NULL,      NULL, 9),
+          ('ana',    'Basil',       'Fresh herbs',       'Fresh herbs are different from dried spices.', 'PENDING',           NULL,      NULL, 20),
+          ('petar',  'Honey',       'Sweeteners',        NULL,                                       'PENDING',               NULL,      NULL, 26),
+          ('marko',  'Olive oil',   'Oils and fats',     'Needed for almost every recipe.',          'PENDING',               NULL,      NULL, 30),
+          ('jelena', 'Soy sauce',   'Sauces',            NULL,                                       'PENDING',               NULL,      NULL, 48),
+          ('petar',  'Lentils',     'legumes',           'Beans, lentils and chickpeas.',            'ACCEPTED',              'legumes', 'Good idea, the category was added.', 72),
+          ('user',   'Chips',       'Junk food',         NULL,                                       'REJECTED',              NULL,      'This is not an ingredient category.', 96),
+          ('user',   'Almond',      'Dry fruits',        'Almonds are dried fruit.',                 'ALTERNATIVE_SUGGESTED', 'nuts',    'Almonds already belong to the nuts category.', 120))
+         AS v(username, item, category, explanation, status, suggested, response, hours_ago)
+         JOIN users u ON u.username = v.username;
+
+INSERT INTO notifications (recipient_id, type, message, is_read, target_type, target_id, created_at)
+SELECT u.id, v.type, v.message, v.is_read, 'CATEGORY_PROPOSAL', p.id, p.created_at + make_interval(mins => v.minutes_after)
+FROM (VALUES
+          ('admin', 'Tofu',      'CATEGORY_PROPOSAL_CREATED',  'user proposed a new category "Plant proteins" for Tofu.',        false, 0),
+          ('admin', 'Oat milk',  'CATEGORY_PROPOSAL_CREATED',  'marko proposed a new category "Milk alternatives" for Oat milk.', false, 0),
+          ('admin', 'Chia seeds','CATEGORY_PROPOSAL_CREATED',  'jelena proposed a new category "Seeds" for Chia seeds.',          false, 0),
+          ('admin', 'Basil',     'CATEGORY_PROPOSAL_CREATED',  'ana proposed a new category "Fresh herbs" for Basil.',            true,  0),
+          ('admin', 'Honey',     'CATEGORY_PROPOSAL_CREATED',  'petar proposed a new category "Sweeteners" for Honey.',           true,  0),
+          ('admin', 'Lentils',   'CATEGORY_PROPOSAL_CREATED',  'petar proposed a new category "legumes" for Lentils.',            true,  0),
+          ('petar', 'Lentils',   'CATEGORY_PROPOSAL_RESOLVED', 'Your request for the category "legumes" was accepted.',           false, 120),
+          ('user',  'Chips',     'CATEGORY_PROPOSAL_RESOLVED', 'Your request for the category "Junk food" was rejected.',         true,  120),
+          ('user',  'Almond',    'CATEGORY_PROPOSAL_RESOLVED', 'For your request "Dry fruits" the administrator suggested the existing category "nuts".', false, 120))
+         AS v(username, item, type, message, is_read, minutes_after)
+         JOIN users u ON u.username = v.username
+         JOIN category_proposals p ON p.item_name = v.item;
