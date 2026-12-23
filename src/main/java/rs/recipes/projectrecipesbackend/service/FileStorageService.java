@@ -6,7 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
-
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -46,6 +47,22 @@ public class FileStorageService {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "File could not be saved.", e);
         }
         return "/uploads/" + folder + "/" + fileName;
+    }
+
+    public void deleteAfterCommit(String storedPath) {
+        if (storedPath == null || !storedPath.startsWith("/uploads/")) {
+            return;
+        }
+        Path file = Paths.get(uploadDir).toAbsolutePath().resolve(storedPath.substring("/uploads/".length()));
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    Files.deleteIfExists(file);
+                } catch (IOException ignored) {
+                }
+            }
+        });
     }
 
     private void validate(MultipartFile file, String typePrefix, Set<String> extensions, long maxSize,

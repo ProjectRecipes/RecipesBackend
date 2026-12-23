@@ -18,6 +18,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Encoding;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.http.HttpStatus;
 
 @RestController
 @RequestMapping("/api/recipes")
@@ -27,6 +28,7 @@ public class RecipeController {
     private final HomeService homeService;
     private final RecipeSearchService recipeSearchService;
     private final RecipeService recipeService;
+
 
     /** Available to everyone, including guests. */
     @GetMapping("/popular")
@@ -88,5 +90,24 @@ public class RecipeController {
         return recipeService.getRecipe(id);
     }
 
+
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+            encoding = @Encoding(name = "recipe", contentType = MediaType.APPLICATION_JSON_VALUE)))
+    public RecipeDetailsResponse updateRecipe(
+            @AuthenticationPrincipal User currentUser,
+            @PathVariable Long id,
+            @Valid @RequestPart("recipe") UpdateRecipeRequest request,
+            @RequestPart(value = "mainPhoto", required = false) MultipartFile mainPhoto,
+            @RequestPart(value = "photos", required = false) List<MultipartFile> photos,
+            @RequestPart(value = "video", required = false) MultipartFile video) {
+        return recipeService.updateRecipe(id, currentUser.getId(), request, mainPhoto, photos, video);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteRecipe(@AuthenticationPrincipal User currentUser, @PathVariable Long id) {
+        recipeService.deleteRecipe(id, currentUser.getId());
+    }
 
 }
