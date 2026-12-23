@@ -12,7 +12,7 @@ import rs.recipes.projectrecipesbackend.domain.lookup.LookupEntity;
 import rs.recipes.projectrecipesbackend.dto.*;
 import rs.recipes.projectrecipesbackend.repository.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
-
+import rs.recipes.projectrecipesbackend.domain.enums.ReportTargetType;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -41,6 +41,9 @@ public class RecipeService {
     @Autowired
     private FileStorageService fileStorageService;
 
+    @Autowired
+    private ReportedContentRemover contentRemover;
+
     @Transactional
     public RecipeDetailsResponse createRecipe(Long authorId, CreateRecipeRequest request,
                                               MultipartFile mainPhoto, List<MultipartFile> photos, MultipartFile video) {
@@ -48,49 +51,9 @@ public class RecipeService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found."));
 
         Recipe recipe = new Recipe();
-        recipe.setTitle(request.getTitle().trim());
         recipe.setAuthor(author);
         recipe.setAuthorRegion(author.getRegion());
-        recipe.setMealType(mealTypeRepository.findById(request.getMealTypeId())
-                .orElseThrow(() -> badRequest("Meal type does not exist.")));
-        recipe.setDishType(dishTypeRepository.findById(request.getDishTypeId())
-                .orElseThrow(() -> badRequest("Dish type does not exist.")));
-        recipe.setDietTypes(loadDietTypes(request.getDietTypeIds()));
-        recipe.setServings(request.getServings());
-        recipe.setPrepTimeMinutes(request.getPrepTimeMinutes());
-        recipe.setStory(blankToNull(request.getStory()));
-
-        if (request.getIngredients() != null) {
-            for (RecipeIngredientRequest item : request.getIngredients()) {
-                Ingredient ingredient = ingredientRepository.findById(item.getIngredientId())
-                        .orElseThrow(() -> badRequest("Ingredient with id " + item.getIngredientId() + " does not exist."));
-
-                RecipeIngredient recipeIngredient = new RecipeIngredient();
-                recipeIngredient.setIngredient(ingredient);
-                recipeIngredient.setQuantity(item.getQuantity());
-                if (item.getUnit() != null) {
-                    recipeIngredient.setUnit(item.getUnit());
-                } else if (item.getQuantity() != null) {
-                    recipeIngredient.setUnit(ingredient.getUnit());
-                }
-                recipe.addIngredient(recipeIngredient);
-            }
-        }
-
-        if (request.getSteps() != null) {
-            int order = 1;
-            for (RecipeStepRequest item : request.getSteps()) {
-                RecipeStep step = new RecipeStep();
-                step.setStepOrder(order++);
-                step.setTitle(blankToNull(item.getTitle()));
-                step.setDescription(item.getDescription().trim());
-                step.setPreparationType(item.getPreparationType());
-                step.setDurationMinutes(item.getDurationMinutes());
-                recipe.addStep(step);
-            }
-        }
-
-        recipe.setOrigin(toOrigin(request.getOrigin()));
+        applyDetails(recipe, request);
 
         List<MultipartFile> extraPhotos = withoutEmpty(photos);
         fileStorageService.validateImage(mainPhoto);
@@ -213,7 +176,7 @@ public class RecipeService {
         if (resolved == null) {
             throw badRequest("Send a video file or a video link.");
         }
-        recipe.setVideoUrl(resolved);
+        replaceVideo(recipe, resolved);
         return toDetails(recipe);
     }
 
@@ -221,7 +184,7 @@ public class RecipeService {
         Recipe recipe = recipeRepository.findById(recipeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipe not found."));
         if (!recipe.getAuthor().getId().equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the author can add media to this recipe.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the author can change this recipe.");
         }
         return recipe;
     }
@@ -300,5 +263,124 @@ public class RecipeService {
         }
         return ServletUriComponentsBuilder.fromCurrentContextPath().path(path).toUriString();
     }
+
+    @Transactional
+    public RecipeDetailsResponse updateRecipe(Long recipeId, Long userId, UpdateRecipeRequest request,
+                                              MultipartFile mainPhoto, List<MultipartFile> photos,
+                                              MultipartFile video) {
+        Recipe recipe = getOwnRecipe(recipeId, userId);
+        applyDetails(recipe, request);
+
+        // Check everything before storing the first file, so a rejected request leaves nothing on the disk.
+        boolean hasNewMainPhoto = mainPhoto != null && !mainPhoto.isEmpty();
+        List<MultipartFile> newPhotos = withoutEmpty(photos);
+        if (hasNewMainPhoto) {
+            fileStorageService.validateImage(mainPhoto);
+        }
+        newPhotos.forEach(fileStorageService::validateImage);
+        List<Image> removedImages = findImages(recipe, request.getRemoveImageIds());
+
+        String newVideo = resolveVideo(video, request.getVideoUrl());
+        if (newVideo != null || request.isRemoveVideo()) {
+            replaceVideo(recipe, newVideo);
+        }
+        if (hasNewMainPhoto) {
+            deleteImageFile(recipe.getMainImage());
+            recipe.setMainImage(storePhoto(mainPhoto, recipe.getAuthor()));
+        }
+        removedImages.forEach(this::deleteImageFile);
+        recipe.getImages().removeAll(removedImages);
+        newPhotos.forEach(photo -> recipe.getImages().add(storePhoto(photo, recipe.getAuthor())));
+
+        recipeRepository.flush(); // new photos get their ids and updatedAt is refreshed
+        return toDetails(recipe);
+    }
+
+    @Transactional
+    public void deleteRecipe(Long recipeId, Long userId) {
+        Recipe recipe = getOwnRecipe(recipeId, userId);
+        deleteImageFile(recipe.getMainImage());
+        recipe.getImages().forEach(this::deleteImageFile);
+        recipe.getSteps().forEach(step -> step.getImages().forEach(this::deleteImageFile));
+        fileStorageService.deleteAfterCommit(recipe.getVideoUrl());
+
+        // Also removes ratings, comments and favorites, and detaches modified versions of this recipe.
+        contentRemover.remove(ReportTargetType.RECIPE, recipeId);
+    }
+
+    private void applyDetails(Recipe recipe, CreateRecipeRequest request) {
+        recipe.setTitle(request.getTitle().trim());
+        recipe.setMealType(mealTypeRepository.findById(request.getMealTypeId())
+                .orElseThrow(() -> badRequest("Meal type does not exist.")));
+        recipe.setDishType(dishTypeRepository.findById(request.getDishTypeId())
+                .orElseThrow(() -> badRequest("Dish type does not exist.")));
+        recipe.setDietTypes(loadDietTypes(request.getDietTypeIds()));
+        recipe.setServings(request.getServings());
+        recipe.setPrepTimeMinutes(request.getPrepTimeMinutes());
+        recipe.setStory(blankToNull(request.getStory()));
+        recipe.setOrigin(toOrigin(request.getOrigin()));
+
+        recipe.getIngredients().clear();
+        if (request.getIngredients() != null) {
+            for (RecipeIngredientRequest item : request.getIngredients()) {
+                Ingredient ingredient = ingredientRepository.findById(item.getIngredientId())
+                        .orElseThrow(() -> badRequest("Ingredient with id " + item.getIngredientId() + " does not exist."));
+
+                RecipeIngredient recipeIngredient = new RecipeIngredient();
+                recipeIngredient.setIngredient(ingredient);
+                recipeIngredient.setQuantity(item.getQuantity());
+                if (item.getUnit() != null) {
+                    recipeIngredient.setUnit(item.getUnit());
+                } else if (item.getQuantity() != null) {
+                    recipeIngredient.setUnit(ingredient.getUnit());
+                }
+                recipe.addIngredient(recipeIngredient);
+            }
+        }
+
+        recipe.getSteps().clear();
+        if (request.getSteps() != null) {
+            int order = 1;
+            for (RecipeStepRequest item : request.getSteps()) {
+                RecipeStep step = new RecipeStep();
+                step.setStepOrder(order++);
+                step.setTitle(blankToNull(item.getTitle()));
+                step.setDescription(item.getDescription().trim());
+                step.setPreparationType(item.getPreparationType());
+                step.setDurationMinutes(item.getDurationMinutes());
+                recipe.addStep(step);
+            }
+        }
+    }
+
+    private List<Image> findImages(Recipe recipe, List<Long> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return List.of();
+        }
+        HashSet<Long> uniqueIds = new HashSet<>(ids);
+        List<Image> found = recipe.getImages().stream()
+                .filter(image -> uniqueIds.contains(image.getId()))
+                .toList();
+        if (found.size() != uniqueIds.size()) {
+            throw badRequest("One or more photos to remove do not belong to this recipe.");
+        }
+        return found;
+    }
+
+    private void replaceVideo(Recipe recipe, String newVideo) {
+        String oldVideo = recipe.getVideoUrl();
+        if (newVideo != null && newVideo.equals(fullUrl(oldVideo))) {
+            return; // the form sent back the current video, so its file must stay
+        }
+        fileStorageService.deleteAfterCommit(oldVideo);
+        recipe.setVideoUrl(newVideo);
+    }
+
+    private void deleteImageFile(Image image) {
+        if (image != null) {
+            fileStorageService.deleteAfterCommit(image.getPath());
+        }
+    }
+
 
 }
