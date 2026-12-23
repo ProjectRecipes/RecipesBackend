@@ -40,4 +40,6 @@ app:
     secret: ${JWT_SECRET:recipes-backend-dev-secret-key-change-me-in-production-0123456789}
     expiration-ms: 86400000
   upload-dir: uploads
+  # When the ingredient expiry reminder runs: every day at 8:00 (second minute hour day month weekday)
+  expiry-reminder-cron: ${EXPIRY_REMINDER_CRON:0 0 8 * * *}
   frontend-url: http://localhost:4200
