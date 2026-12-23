@@ -14,7 +14,9 @@ import rs.recipes.projectrecipesbackend.dto.PantryItemRequest;
 import rs.recipes.projectrecipesbackend.repository.IngredientRepository;
 import rs.recipes.projectrecipesbackend.repository.PantryItemRepository;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 /** The user's ingredient list (functionality 10). A user only sees and changes their own items. */
 @Service
@@ -51,9 +53,13 @@ public class PantryService {
     @Transactional
     public PantryItemDto update(Long userId, Long id, PantryItemRequest request) {
         PantryItem item = findOwnOrThrow(userId, id);
+        Long oldIngredientId = item.getIngredient().getId();
+        LocalDate oldExpiryDate = item.getExpiryDate();
         applyRequest(item, request);
-        // A new expiry date should be checked again by the expiry reminder.
-        item.setExpiryNotified(false);
+        // The expiry reminder is sent again only for a new ingredient or expiry date, not for e.g. a new quantity.
+        if (!oldIngredientId.equals(request.ingredientId()) || !Objects.equals(oldExpiryDate, request.expiryDate())) {
+            item.setExpiryNotified(false);
+        }
         return toDto(pantryItemRepository.save(item));
     }
 
