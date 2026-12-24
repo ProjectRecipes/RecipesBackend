@@ -212,3 +212,94 @@ FROM (VALUES
          AS v(username, item, type, message, is_read, minutes_after)
          JOIN users u ON u.username = v.username
          JOIN category_proposals p ON p.item_name = v.item;
+-- =====================================================================
+-- KT2 test data (Nikolina): five more recipes for marko (7 in total, for pagination) and photos for all seed recipes.
+-- The photos are in resources/seed-images/recipes and are copied to uploads/seed/recipes on startup (SeedImageInitializer).
+-- =====================================================================
+
+INSERT INTO recipes (title, author_id, meal_type_id, dish_type_id, servings, prep_time_minutes, created_at, updated_at)
+SELECT v.title, u.id, m.id, d.id, v.servings, v.minutes, now() - make_interval(days => v.days_ago), now() - make_interval(days => v.days_ago)
+FROM (VALUES
+          ('Omelette',         'marko', 'breakfast',   'vegetable dish', 1, 10, 3),
+          ('Tomato soup',      'marko', 'lunch',       'soup',           4, 35, 12),
+          ('Pizza margherita', 'marko', 'dinner',      'pizza',          2, 40, 18),
+          ('Chicken stew',     'marko', 'main course', 'stew',           4, 70, 25),
+          ('Butter cookies',   'marko', 'dessert',     'bakery product', 6, 45, 35))
+         AS v(title, author, meal_type, dish_type, servings, minutes, days_ago)
+         JOIN users u ON u.username = v.author
+         JOIN meal_types m ON m.name = v.meal_type
+         JOIN dish_types d ON d.name = v.dish_type;
+
+INSERT INTO recipe_diet_types (recipe_id, diet_type_id)
+SELECT r.id, d.id
+FROM (VALUES
+          ('Omelette', 'vegetarian'),
+          ('Tomato soup', 'vegetarian'),
+          ('Pizza margherita', 'vegetarian'),
+          ('Chicken stew', 'non-lenten'),
+          ('Butter cookies', 'vegetarian'))
+         AS v(recipe, diet)
+         JOIN recipes r ON r.title = v.recipe
+         JOIN diet_types d ON d.name = v.diet;
+
+INSERT INTO recipe_ingredients (recipe_id, ingredient_id)
+SELECT r.id, i.id
+FROM (VALUES
+          ('Omelette', 'egg'), ('Omelette', 'milk'), ('Omelette', 'cheese'), ('Omelette', 'salt'),
+          ('Tomato soup', 'tomato'), ('Tomato soup', 'onion'), ('Tomato soup', 'butter'), ('Tomato soup', 'salt'),
+          ('Pizza margherita', 'flour'), ('Pizza margherita', 'tomato'), ('Pizza margherita', 'cheese'), ('Pizza margherita', 'salt'),
+          ('Chicken stew', 'chicken'), ('Chicken stew', 'carrot'), ('Chicken stew', 'onion'), ('Chicken stew', 'salt'),
+          ('Butter cookies', 'flour'), ('Butter cookies', 'butter'), ('Butter cookies', 'sugar'), ('Butter cookies', 'egg'))
+         AS v(recipe, ingredient)
+         JOIN recipes r ON r.title = v.recipe
+         JOIN ingredients i ON i.name = v.ingredient;
+
+INSERT INTO recipe_steps (recipe_id, step_order, title, description, preparation_type, duration_minutes)
+SELECT r.id, v.step_order, v.title, v.description, v.preparation_type, v.minutes
+FROM (VALUES
+          ('Omelette', 1, 'Whisk the eggs', 'Whisk the eggs with milk and a pinch of salt.', 'NO_COOKING', 2),
+          ('Omelette', 2, 'Fry the omelette', 'Fry on butter and add grated cheese before folding.', 'FRYING', 6),
+          ('Tomato soup', 1, 'Fry the onion', 'Fry the chopped onion on butter until soft.', 'FRYING', 5),
+          ('Tomato soup', 2, 'Cook the soup', 'Add chopped tomatoes and water and cook, then blend.', 'BOILING', 25),
+          ('Pizza margherita', 1, 'Make the dough', 'Mix flour, water and salt and let the dough rest.', 'NO_COOKING', 15),
+          ('Pizza margherita', 2, 'Bake the pizza', 'Spread tomato and cheese over the dough and bake at 230 degrees.', 'BAKING', 15),
+          ('Chicken stew', 1, 'Brown the chicken', 'Fry the chicken pieces with chopped onion.', 'FRYING', 10),
+          ('Chicken stew', 2, 'Stew', 'Add carrot and water and let it simmer until tender.', 'STEWING', 55),
+          ('Butter cookies', 1, 'Make the dough', 'Mix butter, sugar, egg and flour into a smooth dough.', 'NO_COOKING', 10),
+          ('Butter cookies', 2, 'Bake the cookies', 'Shape the cookies and bake at 180 degrees.', 'BAKING', 15),
+          ('Butter cookies', 3, 'Cool the cookies', 'Let the cookies cool on a rack.', 'OTHER', NULL))
+         AS v(recipe, step_order, title, description, preparation_type, minutes)
+         JOIN recipes r ON r.title = v.recipe;
+
+-- photos: one main photo for every seed recipe
+INSERT INTO images (path, content_type, uploaded_by_id, created_at)
+SELECT '/uploads/seed/recipes/' || v.file, 'image/jpeg', r.author_id, r.created_at
+FROM (VALUES
+          ('Pancakes', 'pancakes.jpg'),
+          ('Chicken soup', 'chicken-soup.jpg'),
+          ('Ham and cheese sandwich', 'ham-cheese-sandwich.jpg'),
+          ('Spaghetti Bolognese', 'spaghetti-bolognese.jpg'),
+          ('Chocolate cake', 'chocolate-cake.jpg'),
+          ('Omelette', 'omelette.jpg'),
+          ('Tomato soup', 'tomato-soup.jpg'),
+          ('Pizza margherita', 'pizza-margherita.jpg'),
+          ('Chicken stew', 'chicken-stew.jpg'),
+          ('Butter cookies', 'butter-cookies.jpg'))
+         AS v(recipe, file)
+         JOIN recipes r ON r.title = v.recipe;
+
+UPDATE recipes r
+SET main_image_id = i.id
+FROM images i
+WHERE i.path = '/uploads/seed/recipes/' || CASE r.title
+          WHEN 'Pancakes' THEN 'pancakes.jpg'
+          WHEN 'Chicken soup' THEN 'chicken-soup.jpg'
+          WHEN 'Ham and cheese sandwich' THEN 'ham-cheese-sandwich.jpg'
+          WHEN 'Spaghetti Bolognese' THEN 'spaghetti-bolognese.jpg'
+          WHEN 'Chocolate cake' THEN 'chocolate-cake.jpg'
+          WHEN 'Omelette' THEN 'omelette.jpg'
+          WHEN 'Tomato soup' THEN 'tomato-soup.jpg'
+          WHEN 'Pizza margherita' THEN 'pizza-margherita.jpg'
+          WHEN 'Chicken stew' THEN 'chicken-stew.jpg'
+          WHEN 'Butter cookies' THEN 'butter-cookies.jpg'
+      END;
