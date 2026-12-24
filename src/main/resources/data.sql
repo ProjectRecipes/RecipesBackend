@@ -303,3 +303,57 @@ WHERE i.path = '/uploads/seed/recipes/' || CASE r.title
           WHEN 'Chicken stew' THEN 'chicken-stew.jpg'
           WHEN 'Butter cookies' THEN 'butter-cookies.jpg'
       END;
+-- =====================================================================
+-- KT2 test data (Nikolina) for US-9 / US-9.1: comments, reports in every status and report notifications
+-- =====================================================================
+
+-- days_ago: how many days before today the comment was written
+INSERT INTO comments (recipe_id, author_id, text, created_at, updated_at)
+SELECT r.id, u.id, v.text, now() - make_interval(days => v.days_ago), now() - make_interval(days => v.days_ago)
+FROM (VALUES
+          ('Chicken soup',        'marko',  'Great soup, my whole family loved it!', 4),
+          ('Pancakes',            'ana',    'I added a bit of vanilla, they were perfect.', 6),
+          ('Omelette',            'user',   'Quick and easy breakfast.', 2),
+          ('Spaghetti Bolognese', 'petar',  'Buy cheap pans at www.best-pans-sale.example, 70% off!!!', 1),
+          ('Pizza margherita',    'jelena', 'This recipe is stupid and so is everyone who cooks it.', 1))
+         AS v(recipe, author, text, days_ago)
+         JOIN recipes r ON r.title = v.recipe
+         JOIN users u ON u.username = v.author;
+
+-- target: recipe title, beginning of the comment text, or photo file name
+INSERT INTO reports (reporter_id, target_type, target_id, reason, status, rejection_reason, created_at, resolved_at)
+SELECT u.id, v.target_type,
+       CASE v.target_type
+           WHEN 'RECIPE'  THEN (SELECT r.id FROM recipes r WHERE r.title = v.target)
+           WHEN 'COMMENT' THEN (SELECT c.id FROM comments c WHERE c.text LIKE v.target || '%')
+           WHEN 'IMAGE'   THEN (SELECT i.id FROM images i WHERE i.path = '/uploads/seed/recipes/' || v.target)
+       END,
+       v.reason, v.status, v.rejection, now() - make_interval(hours => v.hours_ago),
+       CASE WHEN v.status = 'NEW' THEN NULL ELSE now() - make_interval(hours => v.hours_ago - 3) END
+FROM (VALUES
+          ('user',   'COMMENT', 'Buy cheap pans',           'The comment is spam with an advertising link.',      'NEW',       NULL, 3),
+          ('jelena', 'COMMENT', 'Buy cheap pans',           'Advertising, not a comment about the recipe.',      'NEW',       NULL, 5),
+          ('ana',    'COMMENT', 'This recipe is stupid',    'Offensive language towards other users.',           'NEW',       NULL, 8),
+          ('user',   'RECIPE',  'Ham and cheese sandwich',  'This is not a real recipe, it has only one step.',  'NEW',       NULL, 12),
+          ('marko',  'IMAGE',   'chocolate-cake.jpg',       'The photo is copied from another website.',         'NEW',       NULL, 20),
+          ('petar',  'RECIPE',  'Butter cookies',           'The baking time in the steps is wrong.',            'NEW',       NULL, 30),
+          ('user',   'RECIPE',  'Chicken stew',             'The recipe is missing the amount of water.',        'ACCEPTED',  NULL, 50),
+          ('user',   'RECIPE',  'Pancakes',                 'I do not like this recipe.',                        'REJECTED',  'Not liking a recipe is not a reason for a report.', 70),
+          ('user',   'IMAGE',   'spaghetti-bolognese.jpg',  'Wrong photo for this recipe.',                      'WITHDRAWN', NULL, 90))
+         AS v(reporter, target_type, target, reason, status, rejection, hours_ago)
+         JOIN users u ON u.username = v.reporter;
+
+INSERT INTO notifications (recipient_id, type, message, is_read, target_type, target_id, created_at)
+SELECT u.id, v.type, v.message, v.is_read, 'REPORT', rp.id, rp.created_at + make_interval(mins => v.minutes_after)
+FROM (VALUES
+          ('admin', 'The comment is spam',      'REPORT_CREATED',  'user reported a comment.',                         false, 0),
+          ('admin', 'Advertising, not',         'REPORT_CREATED',  'jelena reported a comment.',                       false, 0),
+          ('admin', 'Offensive language',       'REPORT_CREATED',  'ana reported a comment.',                          false, 0),
+          ('admin', 'This is not a real',       'REPORT_CREATED',  'user reported the recipe "Ham and cheese sandwich".', true, 0),
+          ('admin', 'The photo is copied',      'REPORT_CREATED',  'marko reported an image.',                         true,  0),
+          ('admin', 'The baking time',          'REPORT_CREATED',  'petar reported the recipe "Butter cookies".',      true,  0),
+          ('user',  'The recipe is missing',    'REPORT_RESOLVED', 'Your report of the recipe "Chicken stew" was accepted.', false, 180),
+          ('user',  'I do not like',            'REPORT_RESOLVED', 'Your report of the recipe "Pancakes" was rejected: Not liking a recipe is not a reason for a report.', true, 180))
+         AS v(username, reason_start, type, message, is_read, minutes_after)
+         JOIN users u ON u.username = v.username
+         JOIN reports rp ON rp.reason LIKE v.reason_start || '%';
